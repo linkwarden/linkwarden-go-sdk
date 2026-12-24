@@ -15,10 +15,20 @@ type Tag struct {
 	Name string `json:"name"`
 }
 
+// Link types, for Link.Type.
+const (
+	LinkTypeURL   = "url"
+	LinkTypePDF   = "pdf"
+	LinkTypeImage = "image"
+	// LinkTypeMonolith is an HTML file uploaded without a URL. Linkwarden v2.18 or later.
+	LinkTypeMonolith = "monolith"
+)
+
 // Link is a Linkwarden bookmark.
 type Link struct {
-	ID           int    `json:"id,omitempty"`
-	Name         string `json:"name"`
+	ID   int    `json:"id,omitempty"`
+	Name string `json:"name"`
+	// Type is one of the LinkType constants.
 	Type         string `json:"type,omitempty"`
 	Description  string `json:"description,omitempty"`
 	CreatedByID  int    `json:"createdById,omitempty"`
@@ -81,17 +91,23 @@ const (
 	// listing a single collection; otherwise links come newest first. Linkwarden
 	// v2.17 or later.
 	SortCustom = 4
+	// SortBestMatch puts the links that match SearchQueryString best first. Without
+	// search text, or without Meilisearch on the instance, links come newest first.
+	// Linkwarden v2.18 or later.
+	SortBestMatch = 5
 )
 
 // ListLinksOptions filters/paginates LinksService.List.
 type ListLinksOptions struct {
 	// Sort is one of the Sort constants. It's left nil to omit the query parameter and
 	// let the API pick its default.
-	Sort              *int
-	Cursor            int
-	CollectionID      int
-	TagID             int
-	PinnedOnly        bool
+	Sort *int
+	// Cursor is the LinkPage.NextCursor of the previous page, or 0 for the first page.
+	Cursor       int
+	CollectionID int
+	TagID        int
+	PinnedOnly   bool
+	// SearchQueryString takes the same syntax as SearchOptions.SearchQueryString.
 	SearchQueryString string
 }
 
@@ -151,23 +167,26 @@ type LinksService struct {
 	c *Client
 }
 
-// List returns one page of links matching opts. To get the next page, set
-// opts.Cursor to the ID of the last link returned. It returns nil when nothing
-// matches.
+// List returns one page of links matching opts. It returns nil when nothing matches.
+// To read more than one page, use ListPage.
 //
 // It calls GET /api/v1/search, which takes the same filters: newer Linkwarden
 // versions, including Linkwarden Cloud, reject GET /api/v1/links as deprecated.
 func (s *LinksService) List(ctx context.Context, opts ListLinksOptions) ([]Link, error) {
-	_, body, err := s.c.request(ctx, requestOptions{
-		method: http.MethodGet,
-		path:   "/api/v1/search",
-		query:  opts.toQuery(),
-	})
+	page, err := s.ListPage(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
 
-	return decodeSearchLinks(body)
+	return page.Links, nil
+}
+
+// ListPage is like List, but also returns the cursor of the next page. Set
+// opts.Cursor to it to continue, until it's 0. Don't work the cursor out from the links
+// yourself: it's the last link's ID or a position in the results, depending on the
+// search.
+func (s *LinksService) ListPage(ctx context.Context, opts ListLinksOptions) (*LinkPage, error) {
+	return s.c.linkPage(ctx, "/api/v1/search", opts.toQuery())
 }
 
 // Get returns the link with the given ID.

@@ -28,7 +28,34 @@ How to write an entry:
 
 ## [Unreleased]
 
-🧪 Tested against Linkwarden: v2.17.0
+🧪 Tested against Linkwarden: v2.18.0
+
+🎉 Support for Linkwarden v2.18.0.
+
+### ✨ Added
+
+- `Links.ListPage`, `Search.LinksPage` and `Public.CollectionLinksPage` return a `LinkPage`
+  with the links and the `NextCursor` to get the next page with.
+- `SortBestMatch` puts the links that match a search best first.
+- `Archives.UploadLink` creates a link from a file with a name, description, collection and
+  tags.
+- `HideCookieBannersAndAds` on `User` and `UpdateUserRequest`.
+- `LinkTypeURL`, `LinkTypePDF`, `LinkTypeImage` and the new `LinkTypeMonolith` constants for
+  `Link.Type`.
+
+### 🔄 Changed
+
+- Tested against Linkwarden v2.18.0. It limits sign-ins to 3 per 10 seconds for each IP
+  address, counting successful ones, and `Users.Get` and `Users.Update` with another user's ID
+  now fail with a 401 for the server admin too.
+
+### 🐛 Fixed
+
+- Paging through a text search could skip or miss links: the docs said to use the last link's
+  ID as the cursor, which is wrong for searches. Use the `NextCursor` of the new page methods.
+- `Archives.UploadStandalone` works without a URL instead of failing with a 400.
+- `Public.CollectionLinks` returns nil when a search has no matches instead of a decoding
+  error.
 
 ## [1.1.1] - 2026-11-24
 

@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -110,4 +111,87 @@ func TestArchivesServiceUploadSniffsContentType(t *testing.T) {
 	file, err := client.Archives.Get(t.Context(), link.ID, ArchiveFormatPNG, false)
 	assert.NoError(err)
 	assert.Equal(data, file.Data)
+}
+
+func TestArchivesServiceUploadLink(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	collection := createTestCollection(t, client)
+	name, tags := uniqueName("upload"), []string{uniqueName("tag"), uniqueName("tag")}
+
+	// Act
+	link, err := client.Archives.UploadLink(t.Context(), ArchiveFormatPNG, "screenshot.png", bytes.NewReader(testPNG(t)), UploadLinkOptions{
+		URL:          uniqueURL(),
+		Name:         name,
+		Description:  "Uploaded by a test",
+		CollectionID: collection.ID,
+		Tags:         tags,
+	})
+
+	// Assert
+	assert.NoError(err)
+	t.Cleanup(func() { _ = client.Links.Delete(t.Context(), link.ID) })
+	var got []string
+	for _, tag := range link.Tags {
+		t.Cleanup(func() { _ = client.Tags.Delete(t.Context(), tag.ID) })
+		got = append(got, tag.Name)
+	}
+	assert.Equal(name, link.Name)
+	assert.Equal("Uploaded by a test", link.Description)
+	assert.Equal(collection.ID, link.CollectionID)
+	assert.ElementsMatch(tags, got)
+	assert.NotEmpty(link.Image)
+}
+
+func TestArchivesServiceUploadLinkHTMLWithoutURL(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	collection := createTestCollection(t, client)
+	page := "<!DOCTYPE html><html><head><title>Saved</title></head><body>Hello</body></html>"
+
+	// Act
+	link, err := client.Archives.UploadLink(t.Context(), ArchiveFormatMonolithHTML, "page.html", strings.NewReader(page), UploadLinkOptions{
+		CollectionID: collection.ID,
+	})
+
+	// Assert
+	assert.NoError(err)
+	t.Cleanup(func() { _ = client.Links.Delete(t.Context(), link.ID) })
+	assert.Equal(LinkTypeMonolith, link.Type)
+	assert.Equal("page.html", link.Name)
+	assert.Empty(link.URL)
+	assert.NotEmpty(link.Monolith)
+}
+
+func TestArchivesServiceUploadLinkInNewCollection(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	name := uniqueName("collection")
+
+	// Act
+	link, err := client.Archives.UploadLink(t.Context(), ArchiveFormatPNG, "screenshot.png", bytes.NewReader(testPNG(t)), UploadLinkOptions{
+		CollectionName: name,
+	})
+
+	// Assert
+	assert.NoError(err)
+	t.Cleanup(func() { _ = client.Collections.Delete(t.Context(), link.CollectionID) })
+	assert.Equal(name, link.Collection.Name)
+}
+
+func TestArchivesServiceUploadStandaloneWithoutURL(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+
+	// Act
+	link, err := client.Archives.UploadStandalone(t.Context(), ArchiveFormatPNG, false, "", "screenshot.png", bytes.NewReader(testPNG(t)))
+
+	// Assert
+	assert.NoError(err)
+	t.Cleanup(func() { _ = client.Links.Delete(t.Context(), link.ID) })
+	assert.Equal(LinkTypeImage, link.Type)
 }
