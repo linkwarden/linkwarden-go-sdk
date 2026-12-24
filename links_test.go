@@ -397,3 +397,23 @@ func deleteTagByName(t *testing.T, c *Client, name string) {
 		}
 	}
 }
+
+func TestLinksServiceListPage(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	collection := createTestCollection(t, client)
+	var want []int
+	for range 7 {
+		want = append(want, createTestLink(t, client, collection.ID).ID)
+	}
+
+	// Act
+	got, pages := collectPages(t, func(cursor int) (*LinkPage, error) {
+		return client.Links.ListPage(t.Context(), ListLinksOptions{CollectionID: collection.ID, Cursor: cursor})
+	})
+
+	// Assert
+	assert.Equal(2, pages)
+	assert.ElementsMatch(want, got)
+}

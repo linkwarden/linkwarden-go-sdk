@@ -1,6 +1,7 @@
 package linkwarden
 
 import (
+	"net/http"
 	"os"
 	"testing"
 
@@ -168,4 +169,39 @@ func TestUsersServiceUpdatePreferences(t *testing.T) {
 	assert.Equal("18px", prefs.ReadableFontSize)
 	assert.NotNil(prefs.ShareUsageAnalytics)
 	assert.False(*prefs.ShareUsageAnalytics)
+}
+
+func TestUsersServiceUpdateHideCookieBannersAndAds(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	user, password := createTestUser(t, client)
+	asUser := signInAs(t, client, user, password)
+	before, err := asUser.Users.Me(t.Context())
+	assert.NoError(err)
+	assert.True(before.HideCookieBannersAndAds)
+
+	// Act
+	_, err = asUser.Users.Update(t.Context(), user.ID, UpdateUserRequest{HideCookieBannersAndAds: new(false)})
+
+	// Assert
+	assert.NoError(err)
+	after, err := asUser.Users.Me(t.Context())
+	assert.NoError(err)
+	assert.False(after.HideCookieBannersAndAds)
+}
+
+func TestUsersServiceGetOtherUser(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	user, _ := createTestUser(t, client)
+
+	// Act
+	_, err := client.Users.Get(t.Context(), user.ID)
+
+	// Assert
+	var apiErr *APIError
+	assert.ErrorAs(err, &apiErr)
+	assert.Equal(http.StatusUnauthorized, apiErr.StatusCode)
 }

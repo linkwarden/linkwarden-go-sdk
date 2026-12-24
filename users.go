@@ -28,7 +28,10 @@ type User struct {
 	ArchiveAsMonolith       bool    `json:"archiveAsMonolith,omitempty"`
 	ArchiveAsPDF            bool    `json:"archiveAsPDF,omitempty"`
 	ArchiveAsWaybackMachine bool    `json:"archiveAsWaybackMachine,omitempty"`
-	IsPrivate               bool    `json:"isPrivate,omitempty"`
+	// HideCookieBannersAndAds is whether cookie banners and ads are hidden before a page
+	// is preserved. Linkwarden v2.18 or later, where it's on by default.
+	HideCookieBannersAndAds bool `json:"hideCookieBannersAndAds,omitempty"`
+	IsPrivate               bool `json:"isPrivate,omitempty"`
 	// ShareUsageAnalytics is whether Linkwarden Cloud records usage analytics for the
 	// account. Self-hosted instances don't record any. Linkwarden v2.17 or later.
 	ShareUsageAnalytics bool            `json:"shareUsageAnalytics,omitempty"`
@@ -65,6 +68,9 @@ type UpdateUserRequest struct {
 	ArchiveAsPDF            *bool   `json:"archiveAsPDF,omitempty"`
 	ArchiveAsMonolith       *bool   `json:"archiveAsMonolith,omitempty"`
 	ArchiveAsWaybackMachine *bool   `json:"archiveAsWaybackMachine,omitempty"`
+	// HideCookieBannersAndAds is whether to hide cookie banners and ads before a page is
+	// preserved. Linkwarden v2.18 or later.
+	HideCookieBannersAndAds *bool   `json:"hideCookieBannersAndAds,omitempty"`
 	Locale                  *string `json:"locale,omitempty"`
 	// Deprecated: Linkwarden v2.17 and later ignore isPrivate.
 	IsPrivate             *bool `json:"isPrivate,omitempty"`
@@ -148,8 +154,9 @@ func (s *UsersService) Me(ctx context.Context) (*User, error) {
 	return &user, nil
 }
 
-// Get returns a user's account data. Linkwarden v2.16 answers with the authenticated
-// user whatever the ID, so this is only useful with the caller's own ID (see Me).
+// Get returns the account data of the authenticated user, whose ID it must be given (see
+// Me). With another ID it fails with a 401 APIError. Before Linkwarden v2.18, the server
+// admin got their own account back instead.
 func (s *UsersService) Get(ctx context.Context, id int) (*User, error) {
 	_, body, err := s.c.request(ctx, requestOptions{
 		method: http.MethodGet,
@@ -169,11 +176,15 @@ func (s *UsersService) Get(ctx context.Context, id int) (*User, error) {
 
 // Update changes the fields set in req and keeps the rest. The API applies the update
 // to the authenticated user and requires a username, so when req.Username is nil
-// Update sends the user's current one.
+// Update sends the user's current one. Another user's ID fails with a 401 APIError;
+// before Linkwarden v2.18, the server admin's own account was changed instead.
+//
+// Linkwarden versions before v2.18 clear the avatar when req.Image is nil and reset the
+// language to English when req.Locale is nil.
 //
 // Since Linkwarden v2.17, changing the password signs the user out everywhere else
-// and revokes their access tokens, and a wrong req.Password or req.OldPassword counts
-// toward the same wrong-password limit as SessionService.Create.
+// and revokes their access tokens. Requests with req.Password or req.OldPassword are
+// limited like SessionService.Create, and fail with a 429 APIError past the limit.
 func (s *UsersService) Update(ctx context.Context, id int, req UpdateUserRequest) (*User, error) {
 	if req.Username == nil {
 		me, err := s.Me(ctx)

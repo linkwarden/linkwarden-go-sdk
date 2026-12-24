@@ -27,9 +27,13 @@ type SessionService struct {
 //
 // When the account's email isn't verified yet, it fails with a 401 APIError whose
 // Code is ErrorCodeEmailNotVerified and Linkwarden emails a verification code; call
-// Create again with that code in req.Code. After too many wrong passwords it fails
-// with a 429 APIError whose Code is ErrorCodeTooManyAttempts and whose RetryAfter
-// says how long to wait.
+// Create again with that code in req.Code.
+//
+// After too many attempts it fails with a 429 APIError whose Code is
+// ErrorCodeTooManyAttempts and whose RetryAfter says how long to wait. Linkwarden v2.18
+// and later allow 3 attempts per 10 seconds for each IP address, counting successful
+// ones too, unless the instance turns that off. Linkwarden v2.17 counts wrong passwords
+// for each account instead.
 func (s *SessionService) Create(ctx context.Context, req CreateSessionRequest) (string, error) {
 	_, body, err := s.c.request(ctx, requestOptions{
 		method:   http.MethodPost,

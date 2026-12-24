@@ -1,6 +1,7 @@
 package linkwarden
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -116,4 +117,41 @@ func TestPublicServiceUser(t *testing.T) {
 	assert.NoError(err)
 	assert.Equal(me.ID, got.ID)
 	assert.Equal(me.Username, got.Username)
+}
+
+func TestPublicServiceCollectionLinksNoMatches(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	collection, _ := createPublicTestCollection(t, newTestClient(t))
+	anon := newAnonymousClient(t)
+
+	// Act
+	links, err := anon.Public.CollectionLinks(t.Context(), collection.ID, ListPublicLinksOptions{
+		SearchQueryString: strings.ReplaceAll(uniqueName("zqxjv"), "-", ""),
+	})
+
+	// Assert
+	assert.NoError(err)
+	assert.Empty(links)
+}
+
+func TestPublicServiceCollectionLinksPage(t *testing.T) {
+	// Arrange
+	assert := require.New(t)
+	client := newTestClient(t)
+	collection, first := createPublicTestCollection(t, client)
+	want := []int{first.ID}
+	for range 6 {
+		want = append(want, createTestLink(t, client, collection.ID).ID)
+	}
+	anon := newAnonymousClient(t)
+
+	// Act
+	got, pages := collectPages(t, func(cursor int) (*LinkPage, error) {
+		return anon.Public.CollectionLinksPage(t.Context(), collection.ID, ListPublicLinksOptions{Cursor: cursor})
+	})
+
+	// Assert
+	assert.Equal(2, pages)
+	assert.ElementsMatch(want, got)
 }

@@ -179,16 +179,18 @@ func (c *Client) request(ctx context.Context, opt requestOptions) (*http.Respons
 	return resp, respBody, nil
 }
 
-// buildMultipartBody encodes fields and a file part (under fileField, with the given
+// buildMultipartBody encodes fields (each value as its own part) and a file part (under fileField, with the given
 // filename) as a multipart/form-data body, returning the body reader and the
 // Content-Type header (including boundary) to send alongside it.
-func buildMultipartBody(fields map[string]string, fileField, filename string, r io.Reader) (io.Reader, string, error) {
+func buildMultipartBody(fields url.Values, fileField, filename string, r io.Reader) (io.Reader, string, error) {
 	buf := &bytes.Buffer{}
 	w := multipart.NewWriter(buf)
 
-	for k, v := range fields {
-		if err := w.WriteField(k, v); err != nil {
-			return nil, "", fmt.Errorf("write field %q: %w", k, err)
+	for k, values := range fields {
+		for _, v := range values {
+			if err := w.WriteField(k, v); err != nil {
+				return nil, "", fmt.Errorf("write field %q: %w", k, err)
+			}
 		}
 	}
 

@@ -18,8 +18,8 @@ const (
 	// ErrorCodeInvalidVerificationCode: the email verification code is wrong or has
 	// expired.
 	ErrorCodeInvalidVerificationCode = "INVALID_VERIFICATION_CODE"
-	// ErrorCodeTooManyAttempts: too many wrong passwords for the account. Wait
-	// APIError.RetryAfter before trying again.
+	// ErrorCodeTooManyAttempts: too many sign-in attempts. Wait APIError.RetryAfter
+	// before trying again.
 	ErrorCodeTooManyAttempts = "TOO_MANY_ATTEMPTS"
 )
 
@@ -94,7 +94,7 @@ func IsNotFound(err error) bool {
 }
 
 // IsTooManyRequests reports whether err is an APIError with a 429 status code, such
-// as SessionService.Create after too many wrong passwords. APIError.RetryAfter says
+// as SessionService.Create after too many attempts. APIError.RetryAfter says
 // how long to wait.
 func IsTooManyRequests(err error) bool {
 	return statusCodeIs(err, http.StatusTooManyRequests)

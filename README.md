@@ -109,6 +109,12 @@ The snippets below assume the `client` and `ctx` from the example above.
 ```go
 hits, err := client.Search.Links(ctx, linkwarden.SearchOptions{SearchQueryString: "kubernetes"})
 
+// Linkwarden v2.18 adds exact phrases, OR, groups, ! to leave words out, and best match first.
+best, err := client.Search.Links(ctx, linkwarden.SearchOptions{
+	SearchQueryString: `"service mesh" (istio OR linkerd) !beta tag:devops`,
+	Sort:              new(linkwarden.SortBestMatch),
+})
+
 pinned, err := client.Links.List(ctx, linkwarden.ListLinksOptions{
 	CollectionID: 7,
 	PinnedOnly:   true,
@@ -120,21 +126,22 @@ pinned, err := client.Links.List(ctx, linkwarden.ListLinksOptions{
 <details>
 <summary><b>Page through every link</b></summary>
 
-Lists are cursor-paginated: pass the ID of the last link you received to get the next page.
+`ListPage` returns the cursor of the next page along with the links; it's 0 on the last one.
+`Search.LinksPage` and `Public.CollectionLinksPage` work the same way.
 
 ```go
 var all []linkwarden.Link
 opts := linkwarden.ListLinksOptions{}
 for {
-	page, err := client.Links.List(ctx, opts)
+	page, err := client.Links.ListPage(ctx, opts)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if len(page) == 0 {
+	all = append(all, page.Links...)
+	if page.NextCursor == 0 {
 		break
 	}
-	all = append(all, page...)
-	opts.Cursor = page[len(page)-1].ID
+	opts.Cursor = page.NextCursor
 }
 ```
 
@@ -253,9 +260,14 @@ defer f.Close()
 // Attach it to an existing link…
 _, err = client.Archives.Upload(ctx, link.ID, linkwarden.ArchiveFormatPNG, false, "snapshot.png", f)
 
-// …or create a new link from a file in one call.
-// _, err = client.Archives.UploadStandalone(ctx, linkwarden.ArchiveFormatPDF, false,
-// 	"https://example.com/paper", "paper.pdf", pdfReader)
+// …or create a new link from a file in one call. Everything in the options is optional;
+// all but URL and Preview need Linkwarden v2.18.
+_, err = client.Archives.UploadLink(ctx, linkwarden.ArchiveFormatPDF, "paper.pdf", pdfReader,
+	linkwarden.UploadLinkOptions{
+		Name:         "A paper",
+		CollectionID: 7,
+		Tags:         []string{"research"},
+	})
 ```
 
 </details>
@@ -372,7 +384,7 @@ err = client.Session.Delete(ctx)
 
 An account whose email isn't verified yet fails with `APIError.Code ==
 linkwarden.ErrorCodeEmailNotVerified`, and Linkwarden emails a 6-digit code: call
-`Session.Create` again with it in `Code`. After too many wrong passwords it fails with
+`Session.Create` again with it in `Code`. After too many attempts it fails with
 `ErrorCodeTooManyAttempts`, and `APIError.RetryAfter` says how long to wait.
 
 </details>

@@ -23,7 +23,8 @@ type PublicUser struct {
 type ListPublicLinksOptions struct {
 	// Sort is one of the Sort constants. It's left nil to omit the query parameter and
 	// let the API pick its default.
-	Sort              *int
+	Sort *int
+	// Cursor is the LinkPage.NextCursor of the previous page, or 0 for the first page.
 	Cursor            int
 	PinnedOnly        bool
 	SearchQueryString string
@@ -84,25 +85,21 @@ func (s *PublicService) Collection(ctx context.Context, id int) (*Collection, er
 }
 
 // CollectionLinks returns one page of links in a public collection, filtered by
-// opts. It doesn't require authentication.
+// opts. It returns nil when nothing matches. To read more than one page, use
+// CollectionLinksPage. It doesn't require authentication.
 func (s *PublicService) CollectionLinks(ctx context.Context, collectionID int, opts ListPublicLinksOptions) ([]Link, error) {
-	_, body, err := s.c.request(ctx, requestOptions{
-		method: http.MethodGet,
-		path:   "/api/v1/public/collections/links",
-		query:  opts.toQuery(collectionID),
-	})
+	page, err := s.CollectionLinksPage(ctx, collectionID, opts)
 	if err != nil {
 		return nil, err
 	}
 
-	data, err := decodeDataEnvelope[struct {
-		Links []Link `json:"links"`
-	}](body)
-	if err != nil {
-		return nil, err
-	}
+	return page.Links, nil
+}
 
-	return data.Links, nil
+// CollectionLinksPage is like CollectionLinks, but also returns the cursor of the
+// next page. Set opts.Cursor to it to continue, until it's 0.
+func (s *PublicService) CollectionLinksPage(ctx context.Context, collectionID int, opts ListPublicLinksOptions) (*LinkPage, error) {
+	return s.c.linkPage(ctx, "/api/v1/public/collections/links", opts.toQuery(collectionID))
 }
 
 // CollectionTags returns the tags used in a public collection. It doesn't require

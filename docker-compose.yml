@@ -29,6 +29,10 @@ services:
     environment:
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
       - MEILI_HOST=http://meilisearch:7700
+      # The tests sign in more often than the 3 times per 10 seconds Linkwarden allows.
+      - DISABLE_AUTH_RATE_LIMIT=true
+      # Small pages, so the pagination tests only need a few links.
+      - PAGINATION_TAKE_COUNT=5
     restart: unless-stopped
     ports:
       - "${LINKWARDEN_PORT:-3000}:3000"
